@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Flashcard">
 <title>Flashcard</title>
@@ -11,7 +11,9 @@
 @media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e8eaed;--card:#1f2228;--muted:#9aa0aa;--line:#2f333b;--acc:#6c93ff;--ok:#34d399;--back:#262a22}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Yu Gothic","Meiryo",sans-serif}
-body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+html,body,*{touch-action:manipulation}
+button,summary,header,.nav,#srs,.tabs,.hint{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 header{display:flex;align-items:center;gap:8px;padding:10px 14px}
 header .t{flex:1;font-size:14px;color:var(--muted);line-height:1.3}
 button,select,input[type=text],input[type=password]{font:inherit;color:inherit}
@@ -19,15 +21,17 @@ button,select,input[type=text],input[type=password]{font:inherit;color:inherit}
 .btn:active{transform:scale(.97)}
 .btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .btn.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 14px 14px;gap:14px}
-#stage{width:100%;max-width:620px;perspective:1400px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
-#card,#lcard{display:grid;transition:transform .45s cubic-bezier(.3,.7,.3,1);transform-style:preserve-3d;cursor:pointer}
+main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 14px 14px;gap:14px}
+#stage{flex:1 1 0;min-height:120px;display:flex;width:100%;max-width:620px;perspective:1400px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#card,#lcard{flex:1;min-width:0;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);display:grid;transition:transform .45s cubic-bezier(.3,.7,.3,1);transform-style:preserve-3d;cursor:pointer}
 #card.flipped,#lcard.flipped{transform:rotateY(180deg)}
 #card.slideL{animation:sl .22s}#card.slideR{animation:sr .22s}
 @keyframes sl{from{opacity:0;margin-left:40px}to{opacity:1;margin-left:0}}
 @keyframes sr{from{opacity:0;margin-left:-40px}to{opacity:1;margin-left:0}}
+#info{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 .stt{position:absolute;top:8px;left:12px;font-size:11px;color:var(--muted)}
-.face{position:relative;grid-area:1/1;background:var(--card);border:2px solid var(--line);border-radius:20px;min-height:min(58vh,440px);padding:28px 22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+.face{position:relative;grid-area:1/1;background:var(--card);border:2px solid var(--line);border-radius:20px;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:28px 22px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;text-align:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+.face>*{flex:none}.face::before,.face::after{content:"";margin:auto}   /* căn giữa khi ngắn, cuộn được khi dài */
 .face.bk{transform:rotateY(180deg);background:var(--back)}
 #card.known .face{border-color:var(--ok)}
 .fld{max-width:100%;overflow-wrap:anywhere}
@@ -76,7 +80,7 @@ td input{width:20px;height:20px}
 .spk.big{width:110px;height:110px;font-size:48px;margin:0}
 .tabs{display:flex;gap:8px;padding:0 14px 4px;width:100%;max-width:648px;margin:0 auto}
 .tabs .btn{flex:1}
-.lstage{width:100%;max-width:620px;perspective:1400px;user-select:none;-webkit-user-select:none}
+.lstage{flex:1 1 0;min-height:120px;display:flex;width:100%;max-width:620px;perspective:1400px;user-select:none;-webkit-user-select:none}
 .lopt{width:100%;max-width:620px;flex-wrap:nowrap;margin:0}
 input.sz{width:64px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit}
 input.sz{text-align:center;width:52px!important}input.sz.def{color:var(--muted)}
@@ -85,7 +89,7 @@ input.sz{text-align:center;width:52px!important}input.sz.def{color:var(--muted)}
 .sw.unset{background:var(--card);color:var(--fg)}
 #fieldsBox{overflow-x:auto}#fieldsBox th,#fieldsBox td{padding:7px 3px}
 summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:600;color:var(--fg)}
-#quiz{justify-content:flex-start}#quiz>*{width:100%;max-width:620px}
+#quiz{justify-content:flex-start;overflow-y:auto}#quiz>*{width:100%;max-width:620px;flex:none}
 .btn:disabled{opacity:.45;cursor:default}.btn.big{font-size:16px;padding:14px}.btn.bad{background:#dc2626;color:#fff;border-color:#dc2626}
 .panel2{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;line-height:1.8}
 .qbar{display:flex;justify-content:space-between;align-items:center}
@@ -159,6 +163,8 @@ summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:600;color:var(-
 
   <h3>2. Hiển thị</h3>
   <div id="fieldsBox" class="small">Chưa có dữ liệu.</div>
+  <div class="row"><label>Giọng đọc tiếng Nhật&nbsp;</label><select id="optVoiceJa" style="width:auto;max-width:100%"></select><button class="btn" id="bTestJa">Nghe thử</button></div>
+  <div class="row"><label>Giọng đọc tiếng Anh&nbsp;</label><select id="optVoiceEn" style="width:auto;max-width:100%"></select><button class="btn" id="bTestEn">Nghe thử</button></div>
   <div class="row"><input type="checkbox" id="optStt"><label for="optStt">Hiện STT ở góc thẻ</label></div>
   <div class="row"><input type="checkbox" id="optLabels"><label for="optLabels">Hiện tên trường</label></div>
   <div class="row"><input type="checkbox" id="optFuri"><label for="optFuri">Hiện furigana (với trường có dạng 漢字(かんじ))</label></div>
@@ -423,7 +429,7 @@ function renderDone(){
     `<div style="margin-top:10px">${left>0?'<button class="btn" id="bMore">Học thêm 10 thẻ mới</button>':""}<button class="btn" id="bRecheck">Kiểm tra lại</button></div></div></div>`;
   const more=$("#bMore");if(more) more.onclick=e=>{e.stopPropagation();LS.set("fc.extra."+D.ds,{d:dayKey(Date.now()),n:getExtra()+10});nextSrs()};
   $("#bRecheck").onclick=e=>{e.stopPropagation();nextSrs()};
-  $("#info").textContent=`${D.ds} · SRS · đã xong · đã nhớ ${kn}/${D.cards.length}`;
+  $("#info").textContent=`${D.ds} · SRS · đã xong · đã biết ${kn}/${D.cards.length}`;
   updateSrsBar();
 }
 
@@ -475,6 +481,7 @@ function speechText(text,lang){
 const AUD=new Audio(),AUDCACHE=new Map();let spkTok=0,audUnlocked=false;
 function unlockAudio(){   // iOS/Safari: "mở khóa" phần tử audio bằng 1 tiếng im lặng trong lúc chạm
   if(audUnlocked) return;audUnlocked=true;
+  try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}}catch(e){}   // iOS: mở khóa giọng đọc bằng lần chạm đầu
   try{AUD.src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";AUD.play().catch(()=>{})}catch(e){}
 }
 function stopSound(){try{AUD.pause()}catch(e){}if(window.speechSynthesis) speechSynthesis.cancel()}
@@ -507,18 +514,34 @@ async function audioUrl(v){
 let VOICES=[];
 function loadVoices(){if(window.speechSynthesis) VOICES=speechSynthesis.getVoices()||[]}
 if(window.speechSynthesis){loadVoices();speechSynthesis.addEventListener&&speechSynthesis.addEventListener("voiceschanged",loadVoices)}
+const normLang=v=>(v.lang||"").replace("_","-").toLowerCase();
+function pickVoice(lang){
+  const want=lang==="ja"?"ja":"en",vs=VOICES.filter(v=>normLang(v)===want||normLang(v).startsWith(want+"-"));
+  const chosen=UI[lang==="ja"?"voiceJa":"voiceEn"],mine=chosen&&vs.find(v=>v.voiceURI===chosen);
+  if(mine) return {voice:mine,any:vs.length>0};
+  const score=v=>(normLang(v)===(want==="ja"?"ja-jp":"en-us")?4:0)+(/premium|enhanced|siri/i.test(v.voiceURI+v.name)?2:0)-(/compact/i.test(v.voiceURI)?1:0);
+  return {voice:vs.slice().sort((a,b)=>score(b)-score(a))[0],any:vs.length>0};
+}
 function tts(text,lang){
   if(!window.speechSynthesis) return toast("Trình duyệt không hỗ trợ giọng đọc");
-  const want=lang==="ja"?"ja":"en";
+  const tok=spkTok;
+  const speak=()=>{
+    if(tok!==spkTok) return;
+    loadVoices();
+    const {voice,any}=pickVoice(lang);
+    if(!any&&VOICES.length&&lang==="ja") return toast("Máy chưa có giọng tiếng Nhật. iPhone/iPad: Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói › Tiếng Nhật");
+    if(!any&&VOICES.length) toast("Máy chưa có giọng tiếng Anh");
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang=lang==="ja"?"ja-JP":"en-US";
+    if(voice){u.voice=voice;u.lang=voice.lang}
+    u.rate=lang==="ja"?0.9:1;
+    speechSynthesis.cancel();
+    setTimeout(()=>{if(tok===spkTok){speechSynthesis.resume();speechSynthesis.speak(u)}},60);   // iOS hay nuốt lệnh speak ngay sau cancel
+  };
   loadVoices();
-  const vs=VOICES.filter(v=>v.lang&&v.lang.replace("_","-").toLowerCase().startsWith(want));
-  if(!vs.length&&VOICES.length) toast(lang==="ja"?"Máy chưa có giọng tiếng Nhật":"Máy chưa có giọng tiếng Anh");
-  const u=new SpeechSynthesisUtterance(text);
-  u.lang=lang==="ja"?"ja-JP":"en-US";
-  const pick=vs.find(v=>v.lang.replace("_","-").toLowerCase()===u.lang.toLowerCase())||vs[0];
-  if(pick) u.voice=pick;
-  u.rate=lang==="ja"?0.9:1;
-  speechSynthesis.cancel();speechSynthesis.speak(u);
+  if(VOICES.length) return speak();
+  let fired=false;const once=()=>{if(fired) return;fired=true;speak()};   // iOS nạp danh sách giọng chậm
+  speechSynthesis.addEventListener("voiceschanged",once,{once:true});setTimeout(once,700);
 }
 async function onSpk(btn,auto){
   if(!D||cur<0) return;
@@ -941,13 +964,25 @@ function render(dir){
   const kn=D.cards.filter((c,i)=>isKnown(i)).length;
   let pos=UI.mode==="seq"?`${cur+1}/${D.cards.length}`:`ngẫu nhiên`;
   if(srs){const q=srsQueue();pos=`SRS · mới ${q.nw.length} · học ${q.learn.length} · ôn ${q.rev.length}`}
-  $("#info").textContent=`${D.ds} · ${pos} · đã nhớ ${kn}/${D.cards.length}`;
+  $("#info").textContent=`${D.ds} · ${pos} · đã biết ${kn}/${D.cards.length}`;
   const b=$("#bKnown");b.classList.toggle("ok",isKnown(cur));b.textContent=isKnown(cur)?"✔ Đã biết":"✓ Đánh dấu đã biết";
   if(srs){fillGrades();updateSrsBar()}
   prefetchCard();
 }
+function jumpTo(){
+  if(!D||view!=="study") return;
+  const q=(prompt("Nhảy tới STT (vd 5 hoặc 10a):","")||"").trim().toLowerCase();
+  if(!q) return;
+  let i=D.cards.findIndex(c=>c.id.toLowerCase()===q);
+  if(i<0) i=D.cards.findIndex(c=>c.id.toLowerCase().startsWith(q)&&/^[a-z]$/.test(c.id.slice(q.length).toLowerCase()));   // "10" -> 10a
+  if(i<0) return toast("Không có STT "+q);
+  cur=i;
+  if(UI.mode==="rand"){hist=hist.slice(0,hp+1);hist.push(cur);hp=hist.length-1}
+  render();
+}
+$("#info").onclick=jumpTo;
 function flip(){if(!D||cur<0) return;flipped=!flipped;$("#card").classList.toggle("flipped",flipped);updateSrsBar()}
-function toggleKnown(){if(!D||cur<0) return;if(UI.mode==="srs"){suspendCur();return}setKnown(cur,!isKnown(cur));render()}
+function toggleKnown(){if(!D||cur<0) return;if(UI.mode==="srs"){suspendCur();return}const was=isKnown(cur);setKnown(cur,!was);if(was) render();else go(1)}
 
 /* ---------- Input handling ---------- */
 let tx=0,ty=0,moved=false,tt=0;
@@ -994,7 +1029,19 @@ document.addEventListener("keydown",e=>{
 });
 
 /* ---------- Settings UI ---------- */
-function openSet(){$("#ov").classList.add("show")}
+function fillVoices(){
+  loadVoices();
+  [["ja","optVoiceJa","voiceJa"],["en","optVoiceEn","voiceEn"]].forEach(([l,id,k])=>{
+    const vs=VOICES.filter(v=>normLang(v)===l||normLang(v).startsWith(l+"-")),el=$("#"+id);
+    el.innerHTML=`<option value="">Tự động (${vs.length?"chọn giọng tốt nhất":"máy chưa có giọng"})</option>`+vs.map(v=>`<option value="${esc(v.voiceURI)}">${esc(v.name)} (${esc(v.lang)})</option>`).join("");
+    el.value=UI[k]&&vs.some(v=>v.voiceURI===UI[k])?UI[k]:"";
+  });
+}
+["optVoiceJa","optVoiceEn"].forEach(id=>$("#"+id).onchange=e=>{UI[id==="optVoiceJa"?"voiceJa":"voiceEn"]=e.target.value;LS.set("fc.ui",UI)});
+$("#bTestJa").onclick=()=>{unlockAudio();stopSound();++spkTok;tts("日本語の音声テストです。学校へ行きます。","ja")};
+$("#bTestEn").onclick=()=>{unlockAudio();stopSound();++spkTok;tts("This is a voice test.","en")};
+if(window.speechSynthesis&&speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged",fillVoices);
+function openSet(){fillVoices();$("#ov").classList.add("show")}
 document.addEventListener("click",unlockAudio,{once:true,capture:true});   // cho phép tự phát sau lần chạm đầu
 $("#bSet").onclick=openSet;$("#bClose").onclick=()=>{$("#ov").classList.remove("show");if(D) render()};
 function loadGhInputs(){
