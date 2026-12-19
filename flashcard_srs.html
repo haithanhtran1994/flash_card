@@ -152,7 +152,8 @@ summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:600;color:var(-
   </div>
   <div style="margin-top:8px"><label class="small">Token (fine-grained PAT, quyền Contents: Read &amp; write)</label>
     <input type="password" id="ghToken" autocomplete="off"></div>
-  <div class="row"><button class="btn" id="bGh">⬇ Tải từ GitHub</button></div>
+  <div class="row"><button class="btn" id="bBrowse">📁 Chọn file trong repo</button><button class="btn" id="bGh">⬇ Tải từ GitHub</button></div>
+  <div id="browseBox" style="display:none"><input type="text" id="browseQ" placeholder="Lọc theo tên (vd tango)…" autocapitalize="off"><div id="browseList" class="small"></div></div>
   <div style="margin-top:8px"><label class="small">Thư mục audio trên repo (cột <b>audio</b> trong JSON ghi tên file, hoặc cả đường link https). Dùng chung owner/repo/branch/token ở trên.</label>
     <input type="text" id="ghAudio" placeholder="audio" autocapitalize="off" autocorrect="off"></div>
 
@@ -1112,6 +1113,28 @@ async function ghPut(path,text,sha,msg){
   const r=await fetch(ghUrl(path),{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},ghHead(false)),body:JSON.stringify(body)});
   if(!r.ok){const e=new Error("GitHub "+r.status);e.status=r.status;throw e}
 }
+let TREE=null;
+async function loadTree(){
+  const r=await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}/git/trees/${encodeURIComponent(GH.branch)}?recursive=1`,{headers:ghHead(false),cache:"no-store"});
+  if(!r.ok) throw new Error(r.status===404?"không thấy repo/nhánh (repo private cần token)":"GitHub "+r.status+(r.status===401||r.status===403?" (kiểm tra token)":""));
+  const j=await r.json();
+  TREE=j.tree.filter(x=>x.type==="blob"&&/\.json$/i.test(x.path)).map(x=>x.path).sort();
+  if(j.truncated) toast("Repo rất lớn, danh sách có thể thiếu file");
+}
+function showTree(){
+  const q=$("#browseQ").value.trim().toLowerCase(),box=$("#browseList");
+  const list=TREE.filter(x=>!q||x.toLowerCase().includes(q)).slice(0,200);
+  box.innerHTML=list.length?list.map(x=>`<div><button class="btn" style="width:100%;text-align:left;margin:2px 0;overflow-wrap:anywhere" data-p="${esc(x)}">${esc(x)}</button></div>`).join(""):"Không có file .json nào khớp.";
+  box.querySelectorAll("button").forEach(b=>b.onclick=()=>{$("#ghPath").value=b.dataset.p;readGhInputs();$("#browseBox").style.display="none";toast("Đã chọn "+b.dataset.p)});
+}
+$("#bBrowse").onclick=async()=>{
+  readGhInputs();
+  if(!GH.owner||!GH.repo) return toast("Điền owner và repo trước");
+  toast("Đang lấy danh sách file…");
+  try{await loadTree();$("#browseBox").style.display="block";$("#browseQ").value="";showTree()}
+  catch(e){toast("Lỗi: "+e.message)}
+};
+$("#browseQ").oninput=()=>TREE&&showTree();
 $("#bGh").onclick=async()=>{
   readGhInputs();
   if(!GH.owner||!GH.repo||!GH.path) return toast("Điền owner, repo và đường dẫn file");
