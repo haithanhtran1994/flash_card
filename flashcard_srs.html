@@ -519,9 +519,11 @@ function pickVoice(lang){
   const want=lang==="ja"?"ja":"en",vs=VOICES.filter(v=>normLang(v)===want||normLang(v).startsWith(want+"-"));
   const chosen=UI[lang==="ja"?"voiceJa":"voiceEn"],mine=chosen&&vs.find(v=>v.voiceURI===chosen);
   if(mine) return {voice:mine,any:vs.length>0};
-  const score=v=>(normLang(v)===(want==="ja"?"ja-jp":"en-us")?4:0)+(/premium|enhanced|siri/i.test(v.voiceURI+v.name)?2:0)-(/compact/i.test(v.voiceURI)?1:0);
+  const NAMES=want==="ja"?/kyoko|haruka|ichiro|otoya|o-ren|sayaka|hattori/i:/samantha|allison|zira|david|ava|alex/i;
+  const score=v=>(/enhanced|premium/i.test(v.voiceURI+" "+v.name)?4:0)+(NAMES.test(v.name)?2:0)+(normLang(v)===(want==="ja"?"ja-jp":"en-us")?1:0)-(/compact/i.test(v.voiceURI)?1:0);
   return {voice:vs.slice().sort((a,b)=>score(b)-score(a))[0],any:vs.length>0};
 }
+let ttsDiag=false;
 function tts(text,lang){
   if(!window.speechSynthesis) return toast("Trình duyệt không hỗ trợ giọng đọc");
   const tok=spkTok;
@@ -529,14 +531,15 @@ function tts(text,lang){
     if(tok!==spkTok) return;
     loadVoices();
     const {voice,any}=pickVoice(lang);
-    if(!any&&VOICES.length&&lang==="ja") return toast("Máy chưa có giọng tiếng Nhật. iPhone/iPad: Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói › Tiếng Nhật");
-    if(!any&&VOICES.length) toast("Máy chưa có giọng tiếng Anh");
+    if(!any&&VOICES.length) toast(lang==="ja"?"Máy chưa có giọng tiếng Nhật. iPhone/iPad: Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói › Tiếng Nhật":"Máy chưa có giọng tiếng Anh");
+    else if(ttsDiag) toast(`Giọng: ${voice?voice.name+" ("+voice.lang+")":"mặc định"} · ${VOICES.length} giọng trên máy`);
+    ttsDiag=false;
     const u=new SpeechSynthesisUtterance(text);
     u.lang=lang==="ja"?"ja-JP":"en-US";
-    if(voice){u.voice=voice;u.lang=voice.lang}
+    if(voice) u.voice=voice;
     u.rate=lang==="ja"?0.9:1;
     speechSynthesis.cancel();
-    setTimeout(()=>{if(tok===spkTok){speechSynthesis.resume();speechSynthesis.speak(u)}},60);   // iOS hay nuốt lệnh speak ngay sau cancel
+    setTimeout(()=>{if(tok===spkTok){speechSynthesis.resume();speechSynthesis.speak(u)}},100);   // iOS hay nuốt lệnh speak ngay sau cancel
   };
   loadVoices();
   if(VOICES.length) return speak();
@@ -1038,8 +1041,8 @@ function fillVoices(){
   });
 }
 ["optVoiceJa","optVoiceEn"].forEach(id=>$("#"+id).onchange=e=>{UI[id==="optVoiceJa"?"voiceJa":"voiceEn"]=e.target.value;LS.set("fc.ui",UI)});
-$("#bTestJa").onclick=()=>{unlockAudio();stopSound();++spkTok;tts("日本語の音声テストです。学校へ行きます。","ja")};
-$("#bTestEn").onclick=()=>{unlockAudio();stopSound();++spkTok;tts("This is a voice test.","en")};
+$("#bTestJa").onclick=()=>{ttsDiag=true;unlockAudio();stopSound();++spkTok;tts("日本語の音声テストです。学校へ行きます。","ja")};
+$("#bTestEn").onclick=()=>{ttsDiag=true;unlockAudio();stopSound();++spkTok;tts("This is a voice test.","en")};
 if(window.speechSynthesis&&speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged",fillVoices);
 function openSet(){fillVoices();$("#ov").classList.add("show")}
 document.addEventListener("click",unlockAudio,{once:true,capture:true});   // cho phép tự phát sau lần chạm đầu
