@@ -203,7 +203,7 @@ const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
           set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 
 /* ---------- Furigana ---------- */
-const RE_SRC="([\\u4E00-\\u9FFF\\u3400-\\u4DBF々〆ヶ]+[\\u3040-\\u309F]*)[(（]([\\u3040-\\u30FFー・]+)[)）]";
+const RE_SRC="((?:[0-9０-９]+(?:[.,，．][0-9０-９]+)*)?[\\u4E00-\\u9FFF\\u3400-\\u4DBF々〆ヶ]+[\\u3040-\\u309F]*)[(（]([\\u3040-\\u30FFー・]+)[)）]";
 function furiHtml(s){
   const re=new RegExp(RE_SRC,"g");let out="",last=0,m;
   while((m=re.exec(s))){out+=esc(s.slice(last,m.index))+"<ruby>"+esc(m[1])+"<rt>"+esc(m[2])+"</rt></ruby>";last=re.lastIndex}
