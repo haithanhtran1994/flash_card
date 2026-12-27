@@ -48,6 +48,8 @@ body.nofuri rt{display:none}
 .nav{display:flex;gap:10px;width:100%;max-width:620px}
 .nav .btn{flex:1;font-size:18px;padding:12px}
 .nav .mid{flex:2;font-size:16px}
+.nav #bAuto,.nav #bFuri{flex:1}
+.btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .hint{font-size:12px;color:var(--muted);text-align:center}
 .empty{text-align:center;color:var(--muted);line-height:1.8}
 #ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-start;justify-content:center;overflow:auto;z-index:10;padding:calc(env(safe-area-inset-top) + 12px) 10px 20px}
@@ -73,7 +75,7 @@ td input{width:20px;height:20px}
 .gbtn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;font-size:15px;border-bottom:4px solid var(--line)}
 .gbtn small{font-size:11px;color:var(--muted)}
 .gbtn.g0{border-bottom-color:#dc2626}.gbtn.g1{border-bottom-color:#f59e0b}.gbtn.g2{border-bottom-color:var(--ok)}.gbtn.g3{border-bottom-color:var(--acc)}
-.sub{display:flex;gap:8px}.sub .btn{flex:1;font-size:13px;min-height:36px;color:var(--muted)}
+.sub{display:flex;gap:8px}.sub #bAuto2,.sub #bFuri2{flex:0 0 52px;font-size:16px;color:var(--fg)}.sub .btn{flex:1;font-size:13px;min-height:36px;color:var(--muted)}
 .done .btn{margin:4px}
 .spk{background:var(--card);border:1px solid var(--line);border-radius:50%;width:32px;height:32px;margin-left:8px;cursor:pointer;font-size:15px;line-height:1;vertical-align:middle;padding:0;flex:none}
 .spk:active{transform:scale(.92)}.spk.on{background:var(--acc);border-color:var(--acc)}
@@ -111,7 +113,6 @@ summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:600;color:var(-
 <header>
   <div class="t" id="info">Chưa có dữ liệu</div>
   <button class="btn" id="bFlag" title="Đánh dấu lỗi (M)">⚑</button>
-  <button class="btn" id="bFuri" title="Ẩn/hiện furigana">あ</button>
   <button class="btn" id="bSet" title="Thiết lập">⚙</button>
 </header>
 <nav class="tabs"><button class="btn on" id="tabStudy">Thẻ học</button><button class="btn" id="tabListen">🎧 Nghe đoán</button><button class="btn" id="tabQuiz" style="display:none">📝 Quiz</button></nav>
@@ -128,14 +129,14 @@ summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:600;color:var(-
 <main id="study">
   <div id="stage"><div id="card"></div></div>
   <div class="nav" id="nav" style="display:none">
-    <button class="btn" id="bPrev">‹</button>
+    <button class="btn" id="bAuto" title="Tự động phát audio (A)">🔊</button>
     <button class="btn mid" id="bKnown">✓ Đã nhớ</button>
-    <button class="btn" id="bNext">›</button>
+    <button class="btn" id="bFuri" title="Ẩn/hiện furigana (F)">あ</button>
   </div>
   <div id="srs">
     <button class="btn" id="bShowAns">Hiện đáp án</button>
     <div class="grades" id="grades"></div>
-    <div class="sub"><button class="btn" id="bUndo">↶ Hoàn tác</button><button class="btn" id="bSkip">Đã biết, bỏ qua thẻ</button></div>
+    <div class="sub"><button class="btn" id="bAuto2" title="Tự động phát audio (A)">🔊</button><button class="btn" id="bFuri2" title="Ẩn/hiện furigana (F)">あ</button><button class="btn" id="bUndo">↶ Hoàn tác</button><button class="btn" id="bSkip">Đã biết, bỏ qua thẻ</button></div>
   </div>
   <div class="hint" id="hint" style="display:none">Chạm để lật · vuốt trái/phải hoặc ← → để chuyển · K = đã biết · F = furigana</div>
 </main>
@@ -265,13 +266,13 @@ function setData(d,keepCfg){
   D=d;P=LS.get("fc.progress."+D.ds,{});F=LS.get("fc.flags."+D.ds,{});M=LS.get("fc.marks."+D.ds,{});seedMarks();
   const saved=LS.get("fc.cfg."+D.ds,null);
   const keys=new Set(D.fields.map(f=>f.key));
-  if(saved){CFG={front:saved.front.filter(k=>keys.has(k)),back:saved.back.filter(k=>keys.has(k)),labels:!!saved.labels,lang:saved.lang||{},style:saved.style||{},lback:saved.lback?saved.lback.filter(k=>keys.has(k)):defaultLback()}}
+  if(saved){CFG={front:saved.front.filter(k=>keys.has(k)),back:saved.back.filter(k=>keys.has(k)),labels:!!saved.labels,lang:saved.lang||{},style:saved.style||{},lback:saved.lback?saved.lback.filter(k=>keys.has(k)):defaultLback(),auto:saved.auto?saved.auto.filter(k=>keys.has(k)):null};if(!CFG.auto) CFG.auto=defaultAuto()}
   else{
     const rf=D.fields.filter(f=>!f.multi);
-    CFG={front:rf.length?[rf[0].key]:[],back:D.fields.slice(rf.length?1:0).map(f=>f.key),labels:false,lang:{},style:{},lback:defaultLback()};
+    CFG={front:rf.length?[rf[0].key]:[],back:D.fields.slice(rf.length?1:0).map(f=>f.key),labels:false,lang:{},style:{},lback:defaultLback()};CFG.auto=defaultAuto();
     // ưu tiên: mặt sau bỏ các trường sheet dài? giữ tất cả để người dùng tự bỏ chọn
   }
-  cur=0;hist=[];hp=-1;flipped=false;
+  cur=0;hist=[];hp=-1;flipped=false;autoFor=-1;
   if(UI.mode==="rand"){cur=pickRandom(-1);hist=[cur];hp=0}
   if(UI.mode==="srs") cur=pickSrs();
   UNDO=null;
@@ -380,7 +381,7 @@ function srsQueue(){
   return {learn,rev,ahead,nw:nw.slice(0,quota),newLeft:nw.length};
 }
 function pickSrs(){const q=srsQueue();return q.learn.length?q.learn[0]:q.rev.length?q.rev[0]:q.nw.length?q.nw[0]:q.ahead.length?q.ahead[0]:-1}
-function nextSrs(){stopSound();spkTok++;cur=pickSrs();render()}
+function nextSrs(){autoFor=-1;stopSound();spkTok++;cur=pickSrs();render()}
 function grade(i,g){
   if(!D||i<0) return;
   const id=D.cards[i].id,now=Date.now();
@@ -524,7 +525,7 @@ function pickVoice(lang){
   return {voice:vs.slice().sort((a,b)=>score(b)-score(a))[0],any:vs.length>0};
 }
 let ttsDiag=false;
-function tts(text,lang){
+function tts(text,lang,done){
   if(!window.speechSynthesis) return toast("Trình duyệt không hỗ trợ giọng đọc");
   const tok=spkTok;
   const speak=()=>{
@@ -538,6 +539,7 @@ function tts(text,lang){
     u.lang=lang==="ja"?"ja-JP":"en-US";
     if(voice) u.voice=voice;
     u.rate=lang==="ja"?0.9:1;
+    if(done) u.onend=u.onerror=()=>{if(tok===spkTok) done()};
     speechSynthesis.cancel();
     setTimeout(()=>{if(tok===spkTok){speechSynthesis.resume();speechSynthesis.speak(u)}},100);   // iOS hay nuốt lệnh speak ngay sau cancel
   };
@@ -546,7 +548,7 @@ function tts(text,lang){
   let fired=false;const once=()=>{if(fired) return;fired=true;speak()};   // iOS nạp danh sách giọng chậm
   speechSynthesis.addEventListener("voiceschanged",once,{once:true});setTimeout(once,700);
 }
-async function onSpk(btn,auto){
+async function onSpk(btn,auto,done){
   if(!D||cur<0) return;
   const k=btn.dataset.k,i=+btn.dataset.i,f=D.fields.find(x=>x.key===k);if(!f) return;
   const v=D.cards[cur].vals[k],raw=Array.isArray(v)?v[i]:v,lang=langOf(f);
@@ -556,13 +558,29 @@ async function onSpk(btn,auto){
   if(aud){
     try{
       const url=await audioUrl(aud);if(tok!==spkTok) return;
-      AUD.src=url;await AUD.play();return;
+      AUD.src=url;AUD.onended=()=>{if(tok===spkTok&&done) done()};await AUD.play();return;
     }catch(e){if(tok!==spkTok||(auto&&e.name==="NotAllowedError")) return;toast("Không phát được audio ("+(e.message||e)+"), dùng giọng máy")}
   }
   const t=speechText(raw,lang);
-  if(!t) return toast("Không có gì để đọc");
-  tts(t,lang);
+  if(!t){if(done) done();else toast("Không có gì để đọc");return}
+  tts(t,lang,done);
 }
+/* ---- Tự động phát: các trường được tick ở cột "Tự phát", mỗi trường đọc dòng đầu tiên, lần lượt từng cái ---- */
+let autoFor=-1;
+function autoPlay(){
+  if(!UI.autoOn||!D||cur<0||view!=="study"||$("#ov").classList.contains("show")) return;
+  const face=document.querySelector("#card .face."+(flipped?"bk":"fr"));if(!face) return;
+  const btns=(CFG.auto||[]).map(k=>{const f=D.fields.find(x=>x.key===k);if(!f||langOf(f)==="none") return null;
+    const bs=[...face.querySelectorAll(".spk")].filter(b=>b.dataset.k===k);return bs[0]||null}).filter(Boolean);
+  if(!btns.length) return;
+  const run=n=>{if(n<btns.length) onSpk(btns[n],true,()=>setTimeout(()=>run(n+1),250))};
+  run(0);
+}
+$("#bAuto").onclick=()=>{
+  UI.autoOn=!UI.autoOn;LS.set("fc.ui",UI);render();
+  if(UI.autoOn){unlockAudio();if(!(CFG.auto||[]).length) toast("Chưa tick trường nào ở cột “Tự phát” trong ⚙");else autoPlay()}
+  else{stopSound();++spkTok;toast("Đã tắt tự động phát")}
+};
 function speakFace(){
   if(!D||cur<0) return;
   const face=document.querySelector(view==="listen"?"#lcard .face"+(lflip?".bk":""):"#card .face."+(flipped?"bk":"fr")),b=face&&face.querySelector(".spk");
@@ -585,7 +603,7 @@ function pickRandom(avoid){
   return n-1;
 }
 function go(dir){
-  if(!D||UI.mode==="srs") return;const n=D.cards.length;
+  if(!D||UI.mode==="srs") return;autoFor=-1;const n=D.cards.length;
   if(UI.mode==="rand"){
     if(dir>0){if(hp<hist.length-1){hp++;cur=hist[hp]}else{cur=pickRandom(cur);hist.push(cur);if(hist.length>300)hist.shift();hp=hist.length-1}}
     else{if(hp>0){hp--;cur=hist[hp]}else return toast("Đây là thẻ đầu trong lịch sử")}
@@ -870,6 +888,7 @@ let view="study",LQ=null,lflip=false,lplayed=null,studyCur=0;
 const readable=(c,f)=>{const v=c.vals[f.key];return !!(v&&v.length&&langOf(f)!=="none")};
 const isSentField=f=>f.multi||/ví dụ|例|example|câu|sentence/i.test(f.label);
 const sentField=()=>D.fields.find(f=>isSentField(f)&&D.cards.some(c=>readable(c,f)));
+function defaultAuto(){return D.fields.filter(f=>!f.multi&&f.guess!=="none"&&CFG.front.includes(f.key)).map(f=>f.key)}
 function defaultLback(){
   const sf=D.fields.find(f=>f.multi);
   return D.fields.filter(f=>!f.multi||(sf&&f.sheet===sf.sheet)).map(f=>f.key);
@@ -945,7 +964,7 @@ function showModeOpts(){   // chỉ hiện tùy chọn của chế độ đang c
 function render(dir){
   showModeOpts();
   document.body.classList.toggle("nofuri",!UI.furi);
-  $("#bFuri").classList.toggle("on",UI.furi);
+  $("#bFuri").classList.toggle("on",UI.furi);$("#bFuri2").classList.toggle("on",UI.furi);$("#bAuto").classList.toggle("on",!!UI.autoOn);$("#bAuto2").classList.toggle("on",!!UI.autoOn);
   const has=!!D;
   const srs=UI.mode==="srs";
   $("#nav").style.display=has&&!srs?"flex":"none";$("#srs").style.display=has&&srs?"flex":"none";$("#hint").style.display=has?"block":"none";
@@ -971,6 +990,7 @@ function render(dir){
   const b=$("#bKnown");b.classList.toggle("ok",isKnown(cur));b.textContent=isKnown(cur)?"✔ Đã biết":"✓ Đánh dấu đã biết";
   if(srs){fillGrades();updateSrsBar()}
   prefetchCard();
+  if(autoFor!==cur){autoFor=cur;autoPlay()}
 }
 function jumpTo(){
   if(!D||view!=="study") return;
@@ -979,12 +999,12 @@ function jumpTo(){
   let i=D.cards.findIndex(c=>c.id.toLowerCase()===q);
   if(i<0) i=D.cards.findIndex(c=>c.id.toLowerCase().startsWith(q)&&/^[a-z]$/.test(c.id.slice(q.length).toLowerCase()));   // "10" -> 10a
   if(i<0) return toast("Không có STT "+q);
-  cur=i;
+  cur=i;autoFor=-1;
   if(UI.mode==="rand"){hist=hist.slice(0,hp+1);hist.push(cur);hp=hist.length-1}
   render();
 }
 $("#info").onclick=jumpTo;
-function flip(){if(!D||cur<0) return;flipped=!flipped;$("#card").classList.toggle("flipped",flipped);updateSrsBar()}
+function flip(){if(!D||cur<0) return;flipped=!flipped;$("#card").classList.toggle("flipped",flipped);updateSrsBar();autoPlay()}
 function toggleKnown(){if(!D||cur<0) return;if(UI.mode==="srs"){suspendCur();return}const was=isKnown(cur);setKnown(cur,!was);if(was) render();else go(1)}
 
 /* ---------- Input handling ---------- */
@@ -999,8 +1019,9 @@ $("#card").addEventListener("click",e=>{
   const sb=e.target.closest&&e.target.closest(".spk");
   if(sb){e.stopPropagation();onSpk(sb);return}
   if(moved){moved=false;return}flip()});
-$("#bNext").onclick=()=>go(1);$("#bPrev").onclick=()=>go(-1);$("#bKnown").onclick=toggleKnown;
+$("#bKnown").onclick=toggleKnown;
 $("#bShowAns").onclick=flip;$("#bUndo").onclick=undo;$("#bSkip").onclick=suspendCur;
+$("#bFuri2").onclick=()=>$("#bFuri").click();$("#bAuto2").onclick=()=>$("#bAuto").click();
 $("#bFuri").onclick=()=>{UI.furi=!UI.furi;LS.set("fc.ui",UI);$("#optFuri").checked=UI.furi;render()};
 document.addEventListener("keydown",e=>{
   if($("#ov").classList.contains("show")||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
@@ -1021,6 +1042,7 @@ document.addEventListener("keydown",e=>{
     else if(e.key==="k"||e.key==="K") toggleKnown();
     else if(e.key==="f"||e.key==="F") $("#bFuri").click();
     else if(e.key==="p"||e.key==="P") speakFace();
+    else if(e.key==="a"||e.key==="A") $("#bAuto").click();
     return;
   }
   if(e.key==="ArrowRight") go(1);
@@ -1029,6 +1051,7 @@ document.addEventListener("keydown",e=>{
   else if(e.key==="k"||e.key==="K") toggleKnown();
   else if(e.key==="f"||e.key==="F") $("#bFuri").click();
   else if(e.key==="p"||e.key==="P") speakFace();
+  else if(e.key==="a"||e.key==="A") $("#bAuto").click();
 });
 
 /* ---------- Settings UI ---------- */
@@ -1085,13 +1108,14 @@ function buildSettings(){
   if(!D){box.textContent="Chưa có dữ liệu.";return}
   const LN={ja:"Nhật",en:"Anh",none:"không đọc"};
   const openNow=[...box.querySelectorAll("details")].map(d=>d.open);
-  let h=`<details><summary>Trường hiển thị ở mặt trước / mặt sau</summary><table><tr><th>Trường</th><th>Mặt trước</th><th>Mặt sau</th><th>Nghe đoán</th><th>Đọc</th></tr>`;
+  let h=`<details><summary>Trường hiển thị ở mặt trước / mặt sau</summary><table><tr><th>Trường</th><th>Mặt trước</th><th>Mặt sau</th><th>Nghe đoán</th><th>Tự phát</th><th>Đọc</th></tr>`;
   D.fields.forEach(f=>{
     const cl=(CFG.lang||{})[f.key]||"auto";
     h+=`<tr><td>${esc(f.label)}${f.furi?'<span class="tag">furigana</span>':""}</td>
     <td><input type="checkbox" data-s="front" data-k="${esc(f.key)}" ${CFG.front.includes(f.key)?"checked":""}></td>
     <td><input type="checkbox" data-s="back" data-k="${esc(f.key)}" ${CFG.back.includes(f.key)?"checked":""}></td>
     <td><input type="checkbox" data-s="lback" data-k="${esc(f.key)}" ${CFG.lback.includes(f.key)?"checked":""}></td>
+    <td><input type="checkbox" data-s="auto" data-k="${esc(f.key)}" ${langOf(f)==="none"?"disabled":CFG.auto.includes(f.key)?"checked":""}></td>
     <td><select class="lg" data-k="${esc(f.key)}" style="width:88px;min-height:32px;padding:3px 4px">
       <option value="auto"${cl==="auto"?" selected":""}>Tự động (${LN[f.guess||"none"]})</option>
       <option value="ja"${cl==="ja"?" selected":""}>Nhật</option><option value="en"${cl==="en"?" selected":""}>Anh</option>
@@ -1119,9 +1143,10 @@ function buildSettings(){
     box.querySelectorAll("tr.pal").forEach(r=>r.style.display="none");row.style.display=open?"":"none";
   });
   box.querySelectorAll("button.rs").forEach(b=>b.onclick=()=>{delete (CFG.style||{})[b.dataset.k];saveCfg();buildSettings();render()});
+  box.querySelectorAll("select.lg").forEach(sel=>sel.onchange=()=>{CFG.lang=CFG.lang||{};CFG.lang[sel.dataset.k]=sel.value;saveCfg();buildSettings();render()});
   box.querySelectorAll("input[type=checkbox]").forEach(cb=>cb.onchange=()=>{
     const order=D.fields.map(f=>f.key);
-    ["front","back","lback"].forEach(s=>{
+    ["front","back","lback","auto"].forEach(s=>{
       CFG[s]=order.filter(k=>box.querySelector(`input[data-s="${s}"][data-k="${CSS.escape(k)}"]`).checked);
     });
     saveCfg();buildSettings();render();
