@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Flashcard">
 <title>Flashcard</title>
 <style>
+html,body{overscroll-behavior:none}
 :root{--bg:#f4f5f7;--fg:#1c1e21;--card:#fff;--muted:#6b7280;--line:#e2e5ea;--acc:#3b6ef5;--ok:#16a34a;--back:#fffbea}
 @media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e8eaed;--card:#1f2228;--muted:#9aa0aa;--line:#2f333b;--acc:#6c93ff;--ok:#34d399;--back:#262a22}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -105,6 +106,12 @@ summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:600;color:var(-
 .bubble.txt{border-radius:16px;font-size:13px;padding:8px 10px}
 .bubble.sel{background:var(--acc);color:#fff}.bubble.sel rt{color:#fff}.bubble.no{border-color:#dc2626;background:#dc2626;color:#fff}
 .kn td{text-align:left!important}
+#ov2{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-start;justify-content:center;overflow:auto;z-index:20;padding:calc(env(safe-area-inset-top) + 12px) 10px 20px}
+#ov2.show{display:flex}
+#ov2 .ef{margin:8px 0}#ov2 .ef label{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+#ov2 textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);resize:vertical;min-height:38px}
+#ov2 textarea.chg{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+#ov2 .sub{font-size:13px;font-weight:600;margin:16px 0 4px;padding-top:10px;border-top:1px solid var(--line)}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20;max-width:90vw}
 #toast.show{opacity:.95}
 </style>
@@ -112,6 +119,7 @@ summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:600;color:var(-
 <body>
 <header>
   <div class="t" id="info">Chưa có dữ liệu</div>
+  <button class="btn" id="bEdit" title="Sửa dữ liệu thẻ này (E)">✎</button>
   <button class="btn" id="bFlag" title="Đánh dấu lỗi (M)">⚑</button>
   <button class="btn" id="bSet" title="Thiết lập">⚙</button>
 </header>
@@ -141,6 +149,7 @@ summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:600;color:var(-
   <div class="hint" id="hint" style="display:none">Chạm để lật · vuốt trái/phải hoặc ← → để chuyển · K = đã biết · F = furigana</div>
 </main>
 
+<div id="ov2"><div class="panel"><h2><span id="eTitle">Sửa thẻ</span><span><button class="btn" id="eSave">💾 Lưu lên GitHub</button> <button class="btn" id="eCancel">Hủy</button></span></h2><div class="hint" style="text-align:left">Furigana viết dạng 漢字(かんじ). Chỉ các ô đã sửa (viền màu) mới được ghi.</div><div id="eBody"></div></div></div>
 <div id="ov"><div class="panel">
   <h2><span>Thiết lập</span><button class="btn" id="bClose">Đóng</button></h2>
 
@@ -245,6 +254,7 @@ function parseData(json,name){
     rows.forEach((r,i)=>{const v=r[h]==null?"":String(r[h]);cards[i].vals[key]=v;if(v&&hasFuri(v)) f.furi=true});
     fields.push(f);
   });
+  cards.forEach((c,i)=>c.ri=i);
   const byId=new Map(cards.map(c=>[c.id,c]));
   for(const sn in sheets){
     const arr=sheets[sn];if(!arr.length) continue;
@@ -259,7 +269,7 @@ function parseData(json,name){
     });
   }
   fields.forEach(f=>f.guess=guessLang(f,cards));
-  return {name,ds:name.split("/").pop(),cards,fields,audioCols};
+  return {name,ds:name.split("/").pop(),cards,fields,audioCols,raw:json,idKey,sheetNames:Object.keys(sheets)};
 }
 
 function setData(d,keepCfg){
@@ -1007,13 +1017,111 @@ $("#info").onclick=jumpTo;
 function flip(){if(!D||cur<0) return;flipped=!flipped;$("#card").classList.toggle("flipped",flipped);updateSrsBar();autoPlay()}
 function toggleKnown(){if(!D||cur<0) return;if(UI.mode==="srs"){suspendCur();return}const was=isKnown(cur);setKnown(cur,!was);if(was) render();else go(1)}
 
+/* ---------- Edit data & write back to GitHub ---------- */
+const IS_IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+let EDIT=null;
+function sheetGroup(arr,id){ // rows of sheet belonging to stt=id (forward-fill), with the stt key
+  const sk=arr.length?Object.keys(arr[0]).find(k=>/^(stt|id)$/i.test(k)):null;if(!sk) return {sk:null,rows:[]};
+  let last="";const rows=[];
+  arr.forEach(e=>{if(e[sk]!=null&&e[sk]!=="") last=String(e[sk]);if(last===id) rows.push(e)});
+  return {sk,rows};
+}
+function rawSheets(raw){ // name -> array (same discovery logic as parseData)
+  const o={};if(!raw||Array.isArray(raw)||!Array.isArray(raw.rows)) return o;
+  const s=raw.sheets||{};for(const k in s) if(Array.isArray(s[k])) o[k]=s[k];
+  for(const k in raw) if(!["rows","sheets","headers"].includes(k)&&Array.isArray(raw[k])&&raw[k].length&&typeof raw[k][0]==="object") o[k]=raw[k];
+  return o;
+}
+function rawRows(raw){return Array.isArray(raw)?raw:raw.rows}
+function canEditGh(){
+  const last=LS.get("fc.last",null);
+  return !!(last&&last.from==="gh"&&GH.owner&&GH.repo&&GH.path&&GH.token);
+}
+function openEdit(){
+  if(!D||cur<0) return;
+  if(!canEditGh()) return toast("Chỉ sửa được khi nạp dữ liệu từ GitHub (có token quyền Contents: write)");
+  const c=D.cards[cur],raw=D.raw,rows=rawRows(raw),row=rows[c.ri];
+  if(!row) return toast("Không tìm thấy dòng dữ liệu");
+  const items=[];let html="";
+  html+=`<div class="sub">Dòng chính (STT ${esc(c.id)})</div>`;
+  for(const k of Object.keys(row)){
+    if(k===D.idKey) continue;
+    items.push({t:"main",k,key:k,old:row[k]==null?"":String(row[k]),type:typeof row[k]});
+    const n=items.length-1;
+    html+=`<div class="ef"><label>${esc(k)}</label><textarea data-i="${n}" rows="1">${esc(row[k]==null?"":row[k])}</textarea></div>`;
+  }
+  const sh=rawSheets(raw);
+  for(const sn in sh){
+    const g=sheetGroup(sh[sn],c.id);
+    g.rows.forEach((e,j)=>{
+      html+=`<div class="sub">${esc(sn)} #${j+1}</div>`;
+      for(const k of Object.keys(e)){
+        if(k===g.sk) continue;
+        items.push({t:"sheet",sn,j,k,old:e[k]==null?"":String(e[k]),type:typeof e[k]});
+        const n=items.length-1;
+        html+=`<div class="ef"><label>${esc(k)}</label><textarea data-i="${n}" rows="1">${esc(e[k]==null?"":e[k])}</textarea></div>`;
+      }
+    });
+  }
+  EDIT={id:c.id,ri:c.ri,items};
+  $("#eTitle").textContent="Sửa thẻ "+c.id;
+  $("#eBody").innerHTML=html;
+  $("#eBody").querySelectorAll("textarea").forEach(t=>{
+    const fit=()=>{t.style.height="auto";t.style.height=Math.min(t.scrollHeight+2,260)+"px"};
+    t.addEventListener("input",()=>{t.classList.toggle("chg",t.value!==EDIT.items[+t.dataset.i].old);fit()});
+    fit();
+  });
+  $("#ov2").classList.add("show");
+}
+function closeEdit(){$("#ov2").classList.remove("show");EDIT=null}
+function coerce(v,type){if(type==="number"&&v.trim()!==""&&!isNaN(Number(v))) return Number(v);return v}
+async function saveEdit(){
+  if(!EDIT) return;
+  const ch=[];
+  $("#eBody").querySelectorAll("textarea").forEach(t=>{const it=EDIT.items[+t.dataset.i];if(t.value!==it.old) ch.push(Object.assign({},it,{nv:t.value}))});
+  if(!ch.length){toast("Không có thay đổi");return}
+  const msg=`Cập nhật ${ch.length} ô của thẻ ${EDIT.id} lên GitHub?\n`+ch.slice(0,6).map(x=>"• "+(x.t==="main"?x.k:x.sn+"#"+(x.j+1)+"."+x.k)+": "+x.old.slice(0,30)+" → "+x.nv.slice(0,30)).join("\n")+(ch.length>6?"\n…":"")+`\n\nOK = cập nhật lên GitHub, Cancel = hủy`;
+  if(!confirm(msg)) return;
+  const btn=$("#eSave");btn.disabled=true;
+  try{
+    const f=await ghGet(GH.path);if(!f) throw new Error("Không thấy file trên GitHub");
+    const obj=JSON.parse(f.text),rows=rawRows(obj),idKey=D.idKey;
+    let ri=idKey?rows.findIndex(r=>String(r[idKey])===EDIT.id):-1;if(ri<0) ri=EDIT.ri;
+    const row=rows[ri];if(!row) throw new Error("Không tìm thấy dòng "+EDIT.id+" trên GitHub");
+    const sh=rawSheets(obj);
+    for(const x of ch){
+      if(x.t==="main"){row[x.k]=coerce(x.nv,x.type)}
+      else{const g=sheetGroup(sh[x.sn]||[],EDIT.id);const e=g.rows[x.j];if(!e) throw new Error("Không khớp dòng "+x.sn+" #"+(x.j+1)+" (file đã đổi?)");e[x.k]=coerce(x.nv,x.type)}
+    }
+    const out=JSON.stringify(obj,null,1);
+    await ghPut(GH.path,out,f.sha,`Edit #${EDIT.id} (flashcard app)`);
+    const id=EDIT.id;closeEdit();
+    autoFor=-1;stopSound();spkTok++;
+    const keep={cur,flipped};
+    if(loadText(out,GH.path,"gh")){
+      const i=D.cards.findIndex(c=>c.id===id);if(i>=0){cur=i;flipped=keep.flipped;render()}
+      toast("Đã cập nhật lên GitHub");
+    }
+  }catch(e){
+    toast(e.status===409||e.status===422?"File đã đổi trên GitHub, mở lại thẻ và thử lại":e.status===401||e.status===403||e.status===404?"GitHub từ chối ("+e.status+"): kiểm tra token / quyền Contents write":"Lỗi: "+e.message);
+  }finally{btn.disabled=false}
+}
+$("#bEdit").onclick=openEdit;$("#eCancel").onclick=closeEdit;$("#eSave").onclick=saveEdit;
+
 /* ---------- Input handling ---------- */
 let tx=0,ty=0,moved=false,tt=0;
 const stage=$("#stage");
 stage.addEventListener("touchstart",e=>{const t=e.touches[0];tx=t.clientX;ty=t.clientY;moved=false;tt=Date.now()},{passive:true});
 stage.addEventListener("touchend",e=>{
   const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;
-  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4){moved=true;go(dx<0?1:-1)}
+  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4){moved=true;go(dx<0?1:-1);return}
+  if(IS_IOS&&view==="study"&&D&&cur>=0&&Math.abs(dy)>70&&Math.abs(dy)>Math.abs(dx)*1.4){
+    const face=e.target.closest&&e.target.closest(".face");
+    if(face&&face.scrollHeight>face.clientHeight+4) return; // thẻ dài đang cuộn: không chiếm cử chỉ
+    moved=true;
+    if(dy<0){ if(UI.mode!=="srs"&&isKnown(cur)) toast("Đã biết rồi"); else toggleKnown() }
+    else $("#bFuri").click();
+  }
 },{passive:true});
 $("#card").addEventListener("click",e=>{
   const sb=e.target.closest&&e.target.closest(".spk");
@@ -1024,8 +1132,9 @@ $("#bShowAns").onclick=flip;$("#bUndo").onclick=undo;$("#bSkip").onclick=suspend
 $("#bFuri2").onclick=()=>$("#bFuri").click();$("#bAuto2").onclick=()=>$("#bAuto").click();
 $("#bFuri").onclick=()=>{UI.furi=!UI.furi;LS.set("fc.ui",UI);$("#optFuri").checked=UI.furi;render()};
 document.addEventListener("keydown",e=>{
-  if($("#ov").classList.contains("show")||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if($("#ov").classList.contains("show")||$("#ov2").classList.contains("show")||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if(e.key==="m"||e.key==="M"){e.preventDefault();editFlag();return}
+  if(e.key==="e"||e.key==="E"){e.preventDefault();openEdit();return}
   if(view==="quiz") return;
   if(view==="listen"){
     if([" ","Enter","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();lflipCard()}
