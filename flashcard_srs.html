@@ -112,6 +112,7 @@ summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:600;color:var(-
 #ov2 textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);resize:vertical;min-height:38px}
 #ov2 textarea.chg{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 #ov2 .sub{font-size:13px;font-weight:600;margin:16px 0 4px;padding-top:10px;border-top:1px solid var(--line)}
+#clk{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20;max-width:90vw}
 #toast.show{opacity:.95}
 </style>
@@ -119,6 +120,7 @@ summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:600;color:var(-
 <body>
 <header>
   <div class="t" id="info">Chưa có dữ liệu</div>
+  <span id="clk" title="Thời gian dùng app hôm nay (chỉ tính khi app đang hiện)">⏱ 0:00</span>
   <button class="btn" id="bEdit" title="Sửa dữ liệu thẻ này (E)">✎</button>
   <button class="btn" id="bFlag" title="Đánh dấu lỗi (M)">⚑</button>
   <button class="btn" id="bSet" title="Thiết lập">⚙</button>
@@ -202,6 +204,9 @@ summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:600;color:var(-
   <h3>4. Thẻ đánh dấu lỗi</h3>
   <div id="flagBox" class="small"></div>
   <div class="row"><button class="btn" id="bFlagExp">Xuất danh sách (CSV)</button></div>
+
+  <h3>5. Thời gian dùng app</h3>
+  <div id="timeBox" class="hint" style="text-align:left"></div>
 </div></div>
 <div id="toast"></div>
 
@@ -1017,6 +1022,53 @@ $("#info").onclick=jumpTo;
 function flip(){if(!D||cur<0) return;flipped=!flipped;$("#card").classList.toggle("flipped",flipped);updateSrsBar();autoPlay()}
 function toggleKnown(){if(!D||cur<0) return;if(UI.mode==="srs"){suspendCur();return}const was=isKnown(cur);setKnown(cur,!was);if(was) render();else go(1)}
 
+/* ---------- Đồng hồ thời gian dùng app (chỉ đếm khi trang đang hiện) ---------- */
+const tmDay=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+let TM=LS.get("fc.time",null);
+if(!TM||!TM.dev){TM={dev:"d"+Math.random().toString(36).slice(2,8),days:{},others:{},unsynced:0}}
+let tmLast=document.visibilityState==="visible"?Date.now():0;
+function fmtT(sec){sec=Math.floor(sec);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;
+  return h?`${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`:`${m}:${String(s).padStart(2,"0")}`}
+function otherTotal(k){let t=0;for(const d in TM.others) t+=(TM.others[d]&&TM.others[d][k])||0;return t}
+function tmAccrue(){ // cộng phần thời gian đã chạy từ lần trước vào ngày hiện tại
+  const now=Date.now();
+  if(tmLast){
+    let dt=(now-tmLast)/1000;if(dt<0||dt>30) dt=Math.min(Math.max(dt,0),30);   // trần an toàn nếu timer bị treo
+    const k=tmDay();TM.days[k]=(TM.days[k]||0)+dt;TM.unsynced=(TM.unsynced||0)+dt;
+  }
+  tmLast=document.visibilityState==="visible"?now:0;
+}
+function tmSave(){
+  const ks=Object.keys(TM.days).sort();while(ks.length>120) delete TM.days[ks.shift()];
+  LS.set("fc.time",TM);
+}
+function tmShow(){const k=tmDay();$("#clk").textContent="⏱ "+fmtT((TM.days[k]||0)+otherTotal(k))}
+let tmSaveN=0;
+setInterval(()=>{if(document.visibilityState!=="visible") return;tmAccrue();tmShow();if(++tmSaveN%10===0) tmSave()},1000);
+document.addEventListener("visibilitychange",()=>{tmAccrue();tmSave();tmShow()});
+window.addEventListener("pagehide",()=>{tmAccrue();tmSave()});
+function tmMergeRemote(remote){ // gọi trong doSync: đẩy phần của thiết bị này, lấy phần của thiết bị khác
+  tmAccrue();
+  remote.time=remote.time||{};
+  const mine=remote.time[TM.dev]||{};
+  for(const k in mine) if((TM.days[k]||0)<mine[k]) TM.days[k]=mine[k];
+  const out=Object.assign({},mine);for(const k in TM.days) out[k]=Math.round(TM.days[k]);
+  const differs=JSON.stringify(out)!==JSON.stringify(mine);
+  remote.time[TM.dev]=out;
+  TM.others={};for(const d in remote.time) if(d!==TM.dev) TM.others[d]=remote.time[d];
+  TM.unsynced=0;tmSave();tmShow();
+  return differs;
+}
+function buildTime(){
+  tmAccrue();
+  const devs=[TM.dev,...Object.keys(TM.others)],days=new Set(Object.keys(TM.days));
+  for(const d in TM.others) for(const k in TM.others[d]) days.add(k);
+  const list=[...days].sort().reverse().slice(0,14);
+  $("#timeBox").innerHTML=list.length?`<table style="width:100%">`+list.map(k=>{const t=(TM.days[k]||0)+otherTotal(k);return `<tr><td>${k}${k===tmDay()?" (hôm nay)":""}</td><td style="text-align:right">${fmtT(t)}</td></tr>`}).join("")+`</table>`+(devs.length>1?`<div>Đã cộng ${devs.length} thiết bị (số liệu thiết bị khác tính từ lần đồng bộ gần nhất).</div>`:`<div>Chỉ tính thiết bị này; bật đồng bộ GitHub để cộng cả các thiết bị khác.</div>`):"Chưa có dữ liệu.";
+}
+$("#clk").onclick=()=>{buildTime();openSet()};
+tmShow();
+
 /* ---------- Edit data & write back to GitHub ---------- */
 const IS_IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 let EDIT=null;
@@ -1176,7 +1228,7 @@ function fillVoices(){
 $("#bTestJa").onclick=()=>{ttsDiag=true;unlockAudio();stopSound();++spkTok;tts("日本語の音声テストです。学校へ行きます。","ja")};
 $("#bTestEn").onclick=()=>{ttsDiag=true;unlockAudio();stopSound();++spkTok;tts("This is a voice test.","en")};
 if(window.speechSynthesis&&speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged",fillVoices);
-function openSet(){fillVoices();$("#ov").classList.add("show")}
+function openSet(){fillVoices();buildTime();$("#ov").classList.add("show")}
 document.addEventListener("click",unlockAudio,{once:true,capture:true});   // cho phép tự phát sau lần chạm đầu
 $("#bSet").onclick=openSet;$("#bClose").onclick=()=>{$("#ov").classList.remove("show");if(D) render()};
 function loadGhInputs(){
@@ -1333,7 +1385,7 @@ function scheduleSync(){   // gộp thay đổi: commit sau tối đa 5 phút, h
   if(!GH.sync) return;dirty=true;
   if(!syncTimer) syncTimer=setTimeout(()=>syncNow(true),SYNC_EVERY);
 }
-const flushSync=()=>{if(dirty) syncNow(true)};
+const flushSync=()=>{if(!dirty&&TM&&TM.unsynced>=300&&GH.sync) scheduleSync();if(dirty) syncNow(true)};
 document.addEventListener("visibilitychange",flushSync);   // ẩn app: đẩy lên; mở lại: thử lại nếu lần trước hỏng
 window.addEventListener("pagehide",flushSync);
 function syncNow(silent){   // không cho 2 lần đồng bộ chạy chồng nhau
@@ -1358,12 +1410,13 @@ async function doSync(silent){
       const changedMarks=JSON.stringify(mm)!==JSON.stringify(M);
       M=mm;const before=JSON.stringify(M);
       const changedRemote=JSON.stringify(merged)!==JSON.stringify(remote.datasets[D.ds]||{})||JSON.stringify(mf)!==JSON.stringify(remote.flags[D.ds]||{});
+      const timeDiff=tmMergeRemote(remote);
       F=mf;LS.set("fc.flags."+D.ds,F);showFlag();buildFlags();
       const changedLocal=Object.keys(merged).some(id=>JSON.stringify(merged[id])!==JSON.stringify(P[id]));
       P=merged;saveP();seedMarks();
       const marksDiffer=JSON.stringify(M)!==JSON.stringify(remote.marks[D.ds]||{});
       if(changedLocal||changedMarks||JSON.stringify(M)!==before) render();
-      if(!changedRemote&&!marksDiffer){if(!silent) toast("Progress đã đồng bộ");return}
+      if(!changedRemote&&!marksDiffer&&!timeDiff){if(!silent) toast("Progress đã đồng bộ");return}
       remote.datasets[D.ds]=merged;remote.flags[D.ds]=mf;remote.marks[D.ds]=M;
       try{await ghPut(GH.prog,JSON.stringify(remote),f&&f.sha,"Update progress ("+D.ds+")");if(!silent) toast("Đã đồng bộ progress");return}
       catch(e){if(e.status!==409&&e.status!==422) throw e}
